@@ -3,98 +3,219 @@ menu {
     padding: 0;
     position: relative;
     z-index: 90;
-    margin: 15px 0 0 15px;
+    margin: 20px 0 0 20px;
     color: white;
-    font-family: sans-serif;
-    font-size: 13px;
-    border: 1px solid black;
-    border-radius: 15px;
-    background: rgb(38, 142, 161);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    font-size: 14px;
+    border: none;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15), 0 2px 8px rgba(0, 0, 0, 0.1);
     overflow: hidden;
+    backdrop-filter: blur(10px);
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+
+    &:hover {
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.2), 0 4px 12px rgba(0, 0, 0, 0.15);
+        transform: translateY(-2px);
+    }
+
     button, details>summary {
-        background: transparent;
-        border: 1px solid rgba(0, 0, 0, 0.493);
-        box-shadow: inset 0px 0px 0px 1px rgba(255,255,255,0.2);
+        background: rgba(255, 255, 255, 0.1);
+        border: 1px solid rgba(255, 255, 255, 0.2);
         color: white;
         outline: none;
         cursor: pointer;
-        &:hover {background: rgba(255,255,255,0.2);}
-        &:active {background: rgba(0,0,0,0.2);}
+        font-weight: 500;
+        letter-spacing: 0.3px;
+        transition: all 0.2s ease;
+
+        &:hover {
+            background: rgba(255, 255, 255, 0.25);
+            border-color: rgba(255, 255, 255, 0.35);
+            transform: translateY(-1px);
+        }
+
+        &:active {
+            background: rgba(0, 0, 0, 0.2);
+            transform: translateY(0);
+        }
+
         &:focus {
-            box-shadow: inset 0px 0px 0px 1px rgba(255,255,255,0.5);
+            box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.3);
+            border-color: rgba(255, 255, 255, 0.5);
         }
     }
+
     details {
-        >* {padding: 5px 7px;}
-        &.dimmed>summary {background: rgba(0,0,0,0.2);}
+        >* {
+            padding: 8px 12px;
+        }
+
+        &.dimmed>summary {
+            background: rgba(0, 0, 0, 0.15);
+            &:hover {
+                background: rgba(255, 255, 255, 0.15);
+            }
+        }
+
+        >summary {
+            font-weight: 600;
+            user-select: none;
+
+            &::marker {
+                color: rgba(255, 255, 255, 0.8);
+            }
+        }
+
         >summary>input {
             max-width: 70px;
         }
+
+        >div {
+            background: rgba(0, 0, 0, 0.1);
+
+            input {
+                background: rgba(255, 255, 255, 0.15);
+                border: 1px solid rgba(255, 255, 255, 0.25);
+                color: white;
+                padding: 6px 10px;
+                border-radius: 6px;
+                font-size: 13px;
+                width: 100%;
+                margin: 4px 0;
+                transition: all 0.2s ease;
+
+                &::placeholder {
+                    color: rgba(255, 255, 255, 0.6);
+                }
+
+                &:focus {
+                    outline: none;
+                    background: rgba(255, 255, 255, 0.2);
+                    border-color: rgba(255, 255, 255, 0.4);
+                    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.1);
+                }
+
+                &:hover {
+                    border-color: rgba(255, 255, 255, 0.35);
+                }
+            }
+        }
     }
+
     .buttonRow {
         display: flex;
+
         button {
             margin: 0;
-            padding: 5px 7px;
+            padding: 8px 12px;
             overflow: hidden;
+            flex: 1;
+
             &:not(:first-of-type) {
-                border-left: none;
+                border-left: 1px solid rgba(255, 255, 255, 0.1);
             }
-            &:first-of-type {padding-left: 10px;}
-            &:last-of-type {padding-right: 10px;}
+
+            &:first-of-type {
+                padding-left: 14px;
+                border-top-left-radius: 12px;
+            }
+
+            &:last-of-type {
+                padding-right: 14px;
+                border-top-right-radius: 12px;
+            }
         }
     }
+
     .keybindRow {
-        padding :7px;
+        padding: 10px 12px;
+
+        .keybind {
+            display: flex;
+            align-items: center;
+            padding: 4px 0;
+
+            label {
+                opacity: 0.95;
+                font-size: 13px;
+            }
+        }
+
         img {
-            max-width: 15px;
-            max-height: 15px;
+            max-width: 18px;
+            max-height: 18px;
             margin-left: 2px;
-            margin-right: 5px;
+            margin-right: 8px;
+            opacity: 0.9;
+            filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.2));
         }
     }
+
     dot {
         display: inline-block;
-        width: 10px;
-        height: 10px;
+        width: 12px;
+        height: 12px;
         border-radius: 50%;
-        border: 1px solid white;
+        border: 2px solid white;
+        margin-right: 6px;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
     }
 }
 
 selections {
     position: absolute;
     z-index: 10;
-    background: rgba(255,255,255,0.2);
+    background: rgba(255, 255, 255, 0.2);
     left: 0;
     right: 0;
     top: 0;
     bottom: 0;
+
     shot, group {
         position: absolute;
         display: block;
-        border: 4px solid;
-        margin: -3px; // because border
+        border: 3px solid;
+        margin: -2px;
+        border-radius: 4px;
+        box-shadow: 0 2px 12px rgba(0, 0, 0, 0.15);
+        transition: all 0.2s ease;
+
         label {
-            font-size: 22px;
-            font-weight: bold;
-            font-family: sans-serif;
+            font-size: 20px;
+            font-weight: 700;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
             pointer-events: none;
+            text-shadow: 0 2px 6px rgba(0, 0, 0, 0.3), 0 1px 3px rgba(0, 0, 0, 0.4);
+            letter-spacing: 0.5px;
         }
     }
+
     shot {
         z-index: 11;
-        border-color: red; 
-        label {color: red;}
+        border-color: #ff4757;
+
+        label {
+            color: #ff4757;
+        }
     }
+
     group {
         z-index: 12;
-        border-color: blue; 
-        label {color: blue;}
+        border-color: #5352ed;
+
+        label {
+            color: #5352ed;
+        }
     }
+
     groups.qa group {
-        border-color: lime;
-        label {color: lime;}
+        border-color: #2ed573;
+
+        label {
+            color: #2ed573;
+        }
     }
 }
 
@@ -108,26 +229,56 @@ img#screenshot {
     overflow: hidden;
 }
 
-notifications { 
+notifications {
     display: inline-flex;
     flex-flow: column;
     align-items: flex-end;
     position: absolute;
-    margin: 15px 15px 0 0;
+    margin: 20px 20px 0 0;
     top: 0;
     right: 0;
     z-index: 90;
     pointer-events: none;
+
     note {
-        border: 1px solid rgba(0, 0, 0, 0.493);
-        background: rgb(251, 253, 143);
-        border-radius: 15px;
-        padding: 5px 15px;
-        margin-bottom: 7px;
-        font-family: sans-serif;
-        white-space: pre;
+        border: none;
+        background: linear-gradient(135deg, #ffeaa7 0%, #fdcb6e 100%);
+        border-radius: 12px;
+        padding: 12px 20px;
+        margin-bottom: 12px;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+        font-size: 14px;
+        font-weight: 500;
+        white-space: pre-wrap;
         max-width: 500px;
         overflow: hidden;
-        img {max-height: 250px;}
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15), 0 2px 8px rgba(0, 0, 0, 0.1);
+        color: #2d3436;
+        animation: slideIn 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        pointer-events: auto;
+        transition: all 0.2s ease;
+
+        &:hover {
+            transform: translateX(-4px);
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.2), 0 4px 12px rgba(0, 0, 0, 0.15);
+        }
+
+        img {
+            max-height: 250px;
+            border-radius: 8px;
+            margin-top: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+    }
+}
+
+@keyframes slideIn {
+    from {
+        opacity: 0;
+        transform: translateX(100px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
     }
 }

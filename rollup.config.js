@@ -3,7 +3,7 @@ import autoPreprocess from "svelte-preprocess";
 import resolve from '@rollup/plugin-node-resolve';
 import commonjs from '@rollup/plugin-commonjs';
 import livereload from 'rollup-plugin-livereload';
-import { terser } from 'rollup-plugin-terser';
+import terser from '@rollup/plugin-terser';
 
 const production = !process.env.ROLLUP_WATCH;
 
@@ -17,14 +17,12 @@ export default {
 	},
 	plugins: [
 		svelte({
-			// enable run-time checks when not in production
-			dev: !production,
+			compilerOptions: {
+				// enable run-time checks when not in production
+				dev: !production
+			},
 			preprocess: autoPreprocess(),
-			// we'll extract any component CSS out into
-			// a separate file - better for performance
-			// css: css => {
-			// 	css.write('public/build/bundle.css');
-			// }
+			emitCss: false
 		}),
 
 		// If you have external dependencies installed from
