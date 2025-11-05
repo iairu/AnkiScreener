@@ -1,3 +1,9 @@
+:root {
+    --theme-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    --theme-primary: #667eea;
+    --theme-secondary: #764ba2;
+}
+
 menu {
     display: inline-block;
     padding: 0;
@@ -9,7 +15,7 @@ menu {
     font-size: 14px;
     border: none;
     border-radius: 12px;
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    background: var(--theme-gradient);
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15), 0 2px 8px rgba(0, 0, 0, 0.1);
     overflow: hidden;
     backdrop-filter: blur(10px);

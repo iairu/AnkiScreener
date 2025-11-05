@@ -1,9 +1,28 @@
 <script>
-    import { createSelection, updateLastSelection, removeLastSelection, shots, groups, isQAmode, undo, redo, toggleHelp, updateStatistics } from "../store";
+    import { createSelection, updateLastSelection, removeLastSelection, shots, groups, isQAmode, undo, redo, toggleHelp, updateStatistics, saveWorkspace, autoSaveEnabled } from "../store";
     import { exportSelections } from "../controller";
+    import { onDestroy } from 'svelte';
 
     let isSelecting = false;
     let isGroup = false;
+    let autoSaveInterval;
+
+    // Auto-save every 30 seconds
+    if (typeof window !== 'undefined') {
+        autoSaveInterval = setInterval(() => {
+            let enabled;
+            autoSaveEnabled.subscribe(e => enabled = e)();
+            if (enabled) {
+                saveWorkspace();
+            }
+        }, 30000);
+    }
+
+    onDestroy(() => {
+        if (autoSaveInterval) {
+            clearInterval(autoSaveInterval);
+        }
+    });
 
     function startSelecting(e) {
         isSelecting = true;
@@ -18,6 +37,13 @@
     function stopSelecting(e) {
         isSelecting = false;
         updateStatistics(); // Update stats after selection
+
+        // Auto-save after selection
+        let enabled;
+        autoSaveEnabled.subscribe(e => enabled = e)();
+        if (enabled) {
+            saveWorkspace();
+        }
     }
 
     function handleLocalKeybinds(e) {

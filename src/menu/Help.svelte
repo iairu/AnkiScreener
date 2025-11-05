@@ -19,7 +19,7 @@
         padding: 20px;
 
         .help-content {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            background: var(--theme-gradient);
             border-radius: 16px;
             padding: 32px;
             max-width: 700px;

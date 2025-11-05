@@ -1,5 +1,5 @@
 <script>
-    import { showSettings, toggleSettings, settings, updateSettings, recentFiles, setCsvPath, statistics } from "../store";
+    import { showSettings, toggleSettings, settings, updateSettings, recentFiles, setCsvPath, statistics, currentTheme, themes, setTheme, loadWorkspace, clearWorkspace, autoSaveEnabled, saveWorkspace, notifySuccess, notifyInfo } from "../store";
 
     function handleSettingChange(key, value) {
         updateSettings({ [key]: value });
@@ -26,6 +26,36 @@
             }));
         }
     }
+
+    function handleThemeChange(themeName) {
+        setTheme(themeName);
+        notifySuccess('Theme changed!', 1500);
+    }
+
+    function handleRestoreWorkspace() {
+        const timestamp = loadWorkspace();
+        if (timestamp) {
+            const date = new Date(timestamp);
+            notifySuccess(`Workspace restored from ${date.toLocaleString()}`, 2500);
+        } else {
+            notifyInfo('No saved workspace found', 2000);
+        }
+    }
+
+    function handleClearWorkspace() {
+        if (confirm('Clear saved workspace? This cannot be undone.')) {
+            clearWorkspace();
+            notifySuccess('Workspace cleared', 1500);
+        }
+    }
+
+    function handleAutoSaveToggle(e) {
+        autoSaveEnabled.set(e.target.checked);
+        if (e.target.checked) {
+            saveWorkspace();
+            notifySuccess('Auto-save enabled', 1500);
+        }
+    }
 </script>
 
 <style lang="scss">
@@ -45,7 +75,7 @@
         padding: 20px;
 
         .settings-content {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            background: var(--theme-gradient);
             border-radius: 16px;
             padding: 32px;
             max-width: 600px;
@@ -173,6 +203,90 @@
                     }
                 }
 
+                .theme-grid {
+                    display: grid;
+                    grid-template-columns: 1fr 1fr;
+                    gap: 12px;
+
+                    .theme-option {
+                        position: relative;
+                        padding: 20px;
+                        border-radius: 8px;
+                        cursor: pointer;
+                        transition: all 0.2s ease;
+                        border: 2px solid transparent;
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+
+                        &:hover {
+                            transform: scale(1.05);
+                            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.3);
+                        }
+
+                        &.active {
+                            border-color: rgba(255, 255, 255, 0.8);
+                            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+                        }
+
+                        .theme-name {
+                            font-size: 13px;
+                            font-weight: 600;
+                            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+                            text-align: center;
+                        }
+
+                        .theme-check {
+                            position: absolute;
+                            top: 6px;
+                            right: 8px;
+                            font-size: 18px;
+                        }
+                    }
+                }
+
+                .workspace-buttons {
+                    display: flex;
+                    gap: 8px;
+
+                    button {
+                        flex: 1;
+                        padding: 10px;
+                        margin-top: 0;
+                        background: rgba(255, 255, 255, 0.1);
+                        border: 1px solid rgba(255, 255, 255, 0.2);
+                        border-radius: 6px;
+                        color: white;
+                        font-size: 13px;
+                        font-weight: 600;
+                        cursor: pointer;
+                        transition: all 0.2s ease;
+
+                        &:hover {
+                            background: rgba(255, 255, 255, 0.2);
+                        }
+
+                        &.danger-btn {
+                            background: rgba(231, 76, 60, 0.2);
+                            border-color: rgba(231, 76, 60, 0.4);
+
+                            &:hover {
+                                background: rgba(231, 76, 60, 0.4);
+                            }
+                        }
+                    }
+                }
+
+                .workspace-info {
+                    margin: 12px 0 0 0;
+                    padding: 10px;
+                    background: rgba(0, 0, 0, 0.2);
+                    border-radius: 6px;
+                    font-size: 12px;
+                    opacity: 0.9;
+                    line-height: 1.5;
+                }
+
                 button {
                     width: 100%;
                     padding: 10px;
@@ -294,6 +408,42 @@
                     on:change={(e) => handleSettingChange('confirmDestructive', e.target.checked)}
                 />
             </div>
+            <div class="setting-item">
+                <label>Enable Auto-Save</label>
+                <input
+                    type="checkbox"
+                    checked={$autoSaveEnabled}
+                    on:change={handleAutoSaveToggle}
+                />
+            </div>
+        </div>
+
+        <div class="settings-section">
+            <h3>🎨 Theme</h3>
+            <div class="theme-grid">
+                {#each Object.entries(themes) as [key, theme]}
+                <div
+                    class="theme-option"
+                    class:active={$currentTheme === key}
+                    on:click={() => handleThemeChange(key)}
+                    style="background: {theme.gradient}"
+                >
+                    <span class="theme-name">{theme.name}</span>
+                    {#if $currentTheme === key}
+                    <span class="theme-check">✓</span>
+                    {/if}
+                </div>
+                {/each}
+            </div>
+        </div>
+
+        <div class="settings-section">
+            <h3>💾 Workspace</h3>
+            <div class="workspace-buttons">
+                <button on:click={handleRestoreWorkspace}>Restore Workspace</button>
+                <button on:click={handleClearWorkspace} class="danger-btn">Clear Workspace</button>
+            </div>
+            <p class="workspace-info">Auto-save preserves your selections, groups, and settings between sessions.</p>
         </div>
 
         {#if $recentFiles.length > 0}

@@ -349,9 +349,223 @@ export const toggleHelp = () => {
     showHelp.update(v => !v);
 };
 
+// TEMPLATES SYSTEM
+export const templates = writable([]);
+export const MAX_TEMPLATES = 20;
+
+export const saveTemplate = (name, template) => {
+    templates.update(temps => {
+        const newTemplate = { name, ...template, createdAt: Date.now() };
+        const filtered = temps.filter(t => t.name !== name);
+        filtered.unshift(newTemplate);
+        const limited = filtered.slice(0, MAX_TEMPLATES);
+
+        if (typeof localStorage !== 'undefined') {
+            localStorage.setItem('ankiscreener-templates', JSON.stringify(limited));
+        }
+        return limited;
+    });
+};
+
+export const deleteTemplate = (name) => {
+    templates.update(temps => {
+        const filtered = temps.filter(t => t.name !== name);
+        if (typeof localStorage !== 'undefined') {
+            localStorage.setItem('ankiscreener-templates', JSON.stringify(filtered));
+        }
+        return filtered;
+    });
+};
+
+export const loadTemplates = () => {
+    if (typeof localStorage !== 'undefined') {
+        const saved = localStorage.getItem('ankiscreener-templates');
+        if (saved) {
+            templates.set(JSON.parse(saved));
+        }
+    }
+};
+
+// THEME SYSTEM
+export const currentTheme = writable('purple');
+export const themes = {
+    purple: {
+        name: 'Purple Dream',
+        gradient: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+        primary: '#667eea',
+        secondary: '#764ba2'
+    },
+    ocean: {
+        name: 'Ocean Blue',
+        gradient: 'linear-gradient(135deg, #2E3192 0%, #1BFFFF 100%)',
+        primary: '#2E3192',
+        secondary: '#1BFFFF'
+    },
+    sunset: {
+        name: 'Sunset Orange',
+        gradient: 'linear-gradient(135deg, #FA709A 0%, #FEE140 100%)',
+        primary: '#FA709A',
+        secondary: '#FEE140'
+    },
+    forest: {
+        name: 'Forest Green',
+        gradient: 'linear-gradient(135deg, #134E5E 0%, #71B280 100%)',
+        primary: '#134E5E',
+        secondary: '#71B280'
+    },
+    midnight: {
+        name: 'Midnight Dark',
+        gradient: 'linear-gradient(135deg, #232526 0%, #414345 100%)',
+        primary: '#232526',
+        secondary: '#414345'
+    },
+    cherry: {
+        name: 'Cherry Blossom',
+        gradient: 'linear-gradient(135deg, #eb3349 0%, #f45c43 100%)',
+        primary: '#eb3349',
+        secondary: '#f45c43'
+    }
+};
+
+export const setTheme = (themeName) => {
+    currentTheme.set(themeName);
+    if (typeof localStorage !== 'undefined') {
+        localStorage.setItem('ankiscreener-theme', themeName);
+    }
+};
+
+export const loadTheme = () => {
+    if (typeof localStorage !== 'undefined') {
+        const saved = localStorage.getItem('ankiscreener-theme');
+        if (saved && themes[saved]) {
+            currentTheme.set(saved);
+        }
+    }
+};
+
+// ZOOM CONTROLS
+export const zoomLevel = writable(1.0);
+export const MIN_ZOOM = 0.5;
+export const MAX_ZOOM = 3.0;
+export const ZOOM_STEP = 0.1;
+
+export const zoomIn = () => {
+    zoomLevel.update(z => Math.min(z + ZOOM_STEP, MAX_ZOOM));
+};
+
+export const zoomOut = () => {
+    zoomLevel.update(z => Math.max(z - ZOOM_STEP, MIN_ZOOM));
+};
+
+export const resetZoom = () => {
+    zoomLevel.set(1.0);
+};
+
+// AUTO-SAVE SYSTEM
+export const autoSaveEnabled = writable(true);
+export const lastAutoSave = writable(null);
+
+export const saveWorkspace = () => {
+    let _groups, _shots, _tags, _csvPath, _isQAmode, _QAaffixes;
+    groups.subscribe(g => _groups = g)();
+    shots.subscribe(s => _shots = s)();
+    tags.subscribe(t => _tags = t)();
+    csvPath.subscribe(p => _csvPath = p)();
+    isQAmode.subscribe(q => _isQAmode = q)();
+    QAaffixes.subscribe(qa => _QAaffixes = qa)();
+
+    const workspace = {
+        groups: _groups,
+        shots: _shots,
+        tags: _tags,
+        csvPath: _csvPath,
+        isQAmode: _isQAmode,
+        QAaffixes: _QAaffixes,
+        timestamp: Date.now()
+    };
+
+    if (typeof localStorage !== 'undefined') {
+        localStorage.setItem('ankiscreener-autosave', JSON.stringify(workspace));
+        lastAutoSave.set(new Date());
+    }
+};
+
+export const loadWorkspace = () => {
+    if (typeof localStorage !== 'undefined') {
+        const saved = localStorage.getItem('ankiscreener-autosave');
+        if (saved) {
+            const workspace = JSON.parse(saved);
+            groups.set(workspace.groups || []);
+            shots.set(workspace.shots || []);
+            tags.set(workspace.tags || "");
+            csvPath.set(workspace.csvPath || "");
+            isQAmode.set(workspace.isQAmode !== undefined ? workspace.isQAmode : true);
+            if (workspace.QAaffixes) {
+                QAaffixes.set(workspace.QAaffixes);
+            }
+            return workspace.timestamp;
+        }
+    }
+    return null;
+};
+
+export const clearWorkspace = () => {
+    if (typeof localStorage !== 'undefined') {
+        localStorage.removeItem('ankiscreener-autosave');
+        lastAutoSave.set(null);
+    }
+};
+
+// SELECTION INFO
+export const selectedForInfo = writable(null);
+export const showSelectionInfo = writable(false);
+
+export const selectForInfo = (selection, isGroup) => {
+    selectedForInfo.set({ selection, isGroup });
+    showSelectionInfo.set(true);
+};
+
+export const clearSelectionInfo = () => {
+    selectedForInfo.set(null);
+    showSelectionInfo.set(false);
+};
+
+// EXPORT PREVIEW
+export const showExportPreview = writable(false);
+export const exportPreviewData = writable(null);
+
+export const openExportPreview = (data) => {
+    exportPreviewData.set(data);
+    showExportPreview.set(true);
+};
+
+export const closeExportPreview = () => {
+    showExportPreview.set(false);
+    exportPreviewData.set(null);
+};
+
+// NOTIFICATION TYPES
+export const notifySuccess = (text, ms = 2000) => {
+    notify('✓ ' + text, false, ms);
+};
+
+export const notifyError = (text, ms = 3000) => {
+    notify('✗ ' + text, false, ms);
+};
+
+export const notifyWarning = (text, ms = 2500) => {
+    notify('⚠ ' + text, false, ms);
+};
+
+export const notifyInfo = (text, ms = 2000) => {
+    notify('ℹ ' + text, false, ms);
+};
+
 // Initialize on load
 if (typeof window !== 'undefined') {
     loadSettings();
     loadRecentFiles();
     loadStatistics();
+    loadTemplates();
+    loadTheme();
 }
