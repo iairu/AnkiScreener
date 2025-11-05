@@ -1,14 +1,17 @@
 <script>
-	import { isCapturing, hasMenuHidden, isScreenshotting, isQAmode } from './store.js';
+	import { isCapturing, hasMenuHidden, isScreenshotting, isQAmode, updateStatistics } from './store.js';
 	import { registerGlobalKeybinds, unregisterGlobalKeybinds } from './controller.js';
 	import { onMount } from 'svelte';
-	
+
 	import Top from './menu/Top.svelte';
 	import QA from './menu/QA.svelte';
 	import Groups from './menu/Groups.svelte';
 	import Tags from './menu/Tags.svelte';
 	import Keybinds from './menu/Keybinds.svelte';
-	
+	import Stats from './menu/Stats.svelte';
+	import Help from './menu/Help.svelte';
+	import Settings from './menu/Settings.svelte';
+
 	import Selections from './canvas/Selections.svelte';
 	import Screenshot from './canvas/Screenshot.svelte';
 
@@ -16,6 +19,7 @@
 
 	onMount(()=>{
 		registerGlobalKeybinds();
+		updateStatistics(); // Initialize stats
 		return ()=>{
 			unregisterGlobalKeybinds();
 		};
@@ -37,6 +41,7 @@
 			<Groups />
 			{/if}
 			<Tags />
+			<Stats />
 			<Keybinds />
 		</div>
 		{/if}
@@ -47,6 +52,8 @@
 	{/if}
 
 	<Notify />
+	<Help />
+	<Settings />
 {/if}
 
 {#if $isCapturing}

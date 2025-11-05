@@ -1,5 +1,5 @@
 <script>
-    import { createSelection, updateLastSelection, removeLastSelection, shots, groups, isQAmode } from "../store";
+    import { createSelection, updateLastSelection, removeLastSelection, shots, groups, isQAmode, undo, redo, toggleHelp, updateStatistics } from "../store";
     import { exportSelections } from "../controller";
 
     let isSelecting = false;
@@ -17,16 +17,39 @@
     }
     function stopSelecting(e) {
         isSelecting = false;
+        updateStatistics(); // Update stats after selection
     }
 
     function handleLocalKeybinds(e) {
         if (["BUTTON", "INPUT"].includes(e.target.nodeName)) return;
+
+        // Handle Ctrl+Z (Undo) and Ctrl+Y (Redo)
+        if (e.ctrlKey || e.metaKey) {
+            if (e.key === 'z' || e.key === 'Z') {
+                e.preventDefault();
+                undo();
+                return;
+            }
+            if (e.key === 'y' || e.key === 'Y') {
+                e.preventDefault();
+                redo();
+                return;
+            }
+        }
+
+        // Handle F1 (Help)
+        if (e.key === 'F1') {
+            e.preventDefault();
+            toggleHelp();
+            return;
+        }
+
         switch(e.key) {
             case "Enter": exportSelections(); break;
-            case "x": removeLastSelection(false); break;
-            case "X": removeLastSelection(false); break;
-            case "c": removeLastSelection(true); break;
-            case "C": removeLastSelection(true); break;
+            case "x": removeLastSelection(false); updateStatistics(); break;
+            case "X": removeLastSelection(false); updateStatistics(); break;
+            case "c": removeLastSelection(true); updateStatistics(); break;
+            case "C": removeLastSelection(true); updateStatistics(); break;
             default: break;
         }
     }

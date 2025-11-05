@@ -2,7 +2,7 @@ const { remote } = require("electron");
 const Screenshot = require("screenshot-desktop");
 const Clipper = require("image-clipper");
 import { guaranteeNewLine, readTextFile, writeImgBase64File, writeTextFile } from "./fsman";
-import { assignSelections, screenshotDone, screenshotStart, startCapturing, stopCapturing, getCsvPath, setCsvPath, getTags, notify, getScreenshotElm, getQAmode, getQAaffixes } from "./store";
+import { assignSelections, screenshotDone, screenshotStart, startCapturing, stopCapturing, getCsvPath, setCsvPath, getTags, notify, getScreenshotElm, getQAmode, getQAaffixes, clearAllSelections, addRecentFile, incrementCardsCreated, settings } from "./store";
 
 
 
@@ -20,6 +20,29 @@ export function exitApp() {
 
 export function devTools() {
     remote.getCurrentWindow().webContents.openDevTools();
+}
+
+export function clearAll() {
+    // Get settings to check if confirmation is needed
+    let shouldConfirm = true;
+    settings.subscribe(s => shouldConfirm = s.confirmDestructive)();
+
+    if (shouldConfirm) {
+        const result = remote.dialog.showMessageBoxSync(remote.getCurrentWindow(), {
+            type: 'warning',
+            buttons: ['Clear All', 'Cancel'],
+            defaultId: 1,
+            title: 'Clear All Selections',
+            message: 'Are you sure you want to clear all selections and groups?',
+            detail: 'This action cannot be undone.'
+        });
+
+        if (result === 0) { // Clear All button
+            clearAllSelections();
+        }
+    } else {
+        clearAllSelections();
+    }
 }
 
 
@@ -48,13 +71,13 @@ export async function captureScreenshot() {
     });
 }
 
-function cropSaveScreenshot(imgElm, shot, filePathBase, fileNameBase, pathDelimiter) {
+function cropSaveScreenshot(imgElm, shot, filePathBase, fileNameBase, pathDelimiter, imageQuality) {
     let fileName = fileNameBase + "_" + Date.now() + "_" + Math.floor(Math.random()*10000) + ".png";
     let filePath = filePathBase + pathDelimiter + fileName;
-    
+
     // element to b64 png
     let dataURL = Clipper(imgElm)
-    .quality(80)
+    .quality(imageQuality || 80)
     .crop(shot.x1, shot.y1, shot.x2 - shot.x1, shot.y2 - shot.y1)
     .toDataURL((dataURL)=>{
         notify(dataURL,true);
@@ -94,8 +117,10 @@ export async function setSavePath() {
     })
     .then(result=>{return result.filePath;})
     .then(path=>{
-        if (path !== "") {
+        if (path !== "" && path !== undefined) {
             setCsvPath(path);
+            addRecentFile(path);
+            notify("Save path selected", false, 1500);
         }
         win.focus(); // focus lost on main window workaround
     });
@@ -106,13 +131,13 @@ function createCardEntry(prefix,imgPath,suffix) {
     return "\"" + (prefix ? prefix + "<br>" : "") + "<img src=\'" + imgPath + "\'>" + (suffix ? "<br>" + suffix : "") + "\"";
 }
 
-function createCSV(groups,screenshotElm,csvPathNoName,csvNameNoExt,pathDelimiter,columnDelimiter,rowDelimiter) {
+function createCSV(groups,screenshotElm,csvPathNoName,csvNameNoExt,pathDelimiter,columnDelimiter,rowDelimiter,imageQuality) {
     // figure out how many rows there should be
     let maxShots = 0;
     groups.forEach(group => {
-        maxShots = (group.children.length > maxShots) ? group.children.length : maxShots; 
+        maxShots = (group.children.length > maxShots) ? group.children.length : maxShots;
     })
-    
+
     // each shot defines a row, each group defines a column
     let csv = "";
     for(let row = 0; row < maxShots; row++) {
@@ -120,21 +145,22 @@ function createCSV(groups,screenshotElm,csvPathNoName,csvNameNoExt,pathDelimiter
             // add the shot into the column number g for row number i if it exists
             if (groups[column].children.length - 1 >= row) {
                 csv += createCardEntry(
-                    groups[column].prefix, 
+                    groups[column].prefix,
                     cropSaveScreenshot(
                         screenshotElm,
                         groups[column].children[row],
                         csvPathNoName,
                         csvNameNoExt,
-                        pathDelimiter
-                    ), 
+                        pathDelimiter,
+                        imageQuality
+                    ),
                     groups[column].suffix
                 );
                 // prefix, suffix come from group entry, shot transform info is read from groups[column].children[row]
             }
 
             // end column if more follow else end row
-            if (column < groups.length - 1) 
+            if (column < groups.length - 1)
                 csv += columnDelimiter;
             else
                 csv += rowDelimiter;
@@ -144,36 +170,38 @@ function createCSV(groups,screenshotElm,csvPathNoName,csvNameNoExt,pathDelimiter
     return csv;
 }
 
-function createCSVQA(questions,answers,affixes,screenshotElm,csvPathNoName,csvNameNoExt,pathDelimiter,columnDelimiter,rowDelimiter) {
+function createCSVQA(questions,answers,affixes,screenshotElm,csvPathNoName,csvNameNoExt,pathDelimiter,columnDelimiter,rowDelimiter,imageQuality) {
     // each question defines a row & column, each answer defines a second column
     let csv = "";
     for(let row = 0; row < questions.length; row++) {
         // add question column
         csv += createCardEntry(
-            affixes.question.prefix, 
+            affixes.question.prefix,
             cropSaveScreenshot(
                 screenshotElm,
                 questions[row],
                 csvPathNoName,
                 csvNameNoExt,
-                pathDelimiter
-            ), 
+                pathDelimiter,
+                imageQuality
+            ),
             affixes.question.suffix
         );
 
         if (answers.length > row) {
-            // end prev. column 
+            // end prev. column
             csv += columnDelimiter;
             // add answer column
             csv += createCardEntry(
-                affixes.answer.prefix, 
+                affixes.answer.prefix,
                 cropSaveScreenshot(
                     screenshotElm,
                     answers[row],
                     csvPathNoName,
                     csvNameNoExt,
-                    pathDelimiter
-                ), 
+                    pathDelimiter,
+                    imageQuality
+                ),
                 affixes.answer.suffix
             );
         }
@@ -190,9 +218,13 @@ export async function exportSelections() {
     const rowDelimiter = "\r\n"; // settings
     const pathDelimiter = "/"; // settings
 
+    // Get image quality from settings
+    let imageQuality = 80;
+    settings.subscribe(s => imageQuality = s.imageQuality)();
+
     const QA = getQAmode();
     const { groups, shots } = assignSelections(QA);
-    
+
     // guarantee the user made groups and selections
     if (!shots.length) {
         notify("You don't have any selections.\nDrag left mouse button to make some.");
@@ -214,7 +246,7 @@ export async function exportSelections() {
     let csvPathNoName = pathArray(csvPath);
     csvPathNoName.pop();
     csvPathNoName = csvPathNoName.join(pathDelimiter);
-    
+
     // obtain and prepare existing/empty CSV data from saved file
     let existingCSV = guaranteeNewLine(readTextFile(csvPath),rowDelimiter.split(""));
 
@@ -226,9 +258,9 @@ export async function exportSelections() {
     }
 
     // generate different CSV depending on whether QA (questions&answers) mode is active
-    let appendCSV = QA ? 
-    createCSVQA(shots, groups, getQAaffixes(), screenshotElm, csvPathNoName, csvNameNoExt, pathDelimiter, columnDelimiter, rowDelimiter) : 
-    createCSV(groups, screenshotElm, csvPathNoName, csvNameNoExt, pathDelimiter, columnDelimiter, rowDelimiter);
+    let appendCSV = QA ?
+    createCSVQA(shots, groups, getQAaffixes(), screenshotElm, csvPathNoName, csvNameNoExt, pathDelimiter, columnDelimiter, rowDelimiter, imageQuality) :
+    createCSV(groups, screenshotElm, csvPathNoName, csvNameNoExt, pathDelimiter, columnDelimiter, rowDelimiter, imageQuality);
 
     // add tags to each row except last empty line
     let tags = getTags();
@@ -237,10 +269,17 @@ export async function exportSelections() {
         a.pop();
         a.push("");
         appendCSV = a.join(rowDelimiter);
-    } 
+    }
 
-    notify((existingCSV.length ? "Appended to" : "Created") + " the CSV table");
+    // Count cards created
+    const cardsCreated = QA ? shots.length : groups.reduce((total, group) => total + group.children.length, 0);
+
+    notify((existingCSV.length ? "Appended to" : "Created") + " the CSV table\n" + cardsCreated + " cards created!");
     writeTextFile(csvPath,existingCSV + appendCSV);
+
+    // Track statistics
+    addRecentFile(csvPath);
+    incrementCardsCreated(cardsCreated);
 
     stopCapturing();
 }

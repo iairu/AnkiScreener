@@ -162,3 +162,196 @@ export const modifySelection = (isGroup,i,mergeObj)=>{
         return w;
     })
 }
+
+
+
+// UNDO/REDO SYSTEM
+const MAX_HISTORY = 50;
+export const history = writable([]);
+export const historyIndex = writable(-1);
+
+function saveToHistory() {
+    let _groups, _shots, _index;
+    groups.subscribe(g => _groups = g)();
+    shots.subscribe(s => _shots = s)();
+    historyIndex.subscribe(i => _index = i)();
+
+    history.update(h => {
+        // Remove any future history if we're not at the end
+        const newHistory = h.slice(0, _index + 1);
+        // Add current state
+        newHistory.push({
+            groups: JSON.parse(JSON.stringify(_groups)),
+            shots: JSON.parse(JSON.stringify(_shots))
+        });
+        // Limit history size
+        if (newHistory.length > MAX_HISTORY) {
+            newHistory.shift();
+        }
+        historyIndex.set(newHistory.length - 1);
+        return newHistory;
+    });
+}
+
+export const undo = () => {
+    let _history, _index;
+    history.subscribe(h => _history = h)();
+    historyIndex.subscribe(i => _index = i)();
+
+    if (_index > 0) {
+        historyIndex.set(_index - 1);
+        const state = _history[_index - 1];
+        groups.set(JSON.parse(JSON.stringify(state.groups)));
+        shots.set(JSON.parse(JSON.stringify(state.shots)));
+        notify("Undo", false, 1000);
+    }
+};
+
+export const redo = () => {
+    let _history, _index;
+    history.subscribe(h => _history = h)();
+    historyIndex.subscribe(i => _index = i)();
+
+    if (_index < _history.length - 1) {
+        historyIndex.set(_index + 1);
+        const state = _history[_index + 1];
+        groups.set(JSON.parse(JSON.stringify(state.groups)));
+        shots.set(JSON.parse(JSON.stringify(state.shots)));
+        notify("Redo", false, 1000);
+    }
+};
+
+// Wrap existing functions to save history
+const originalCreateSelection = createSelection;
+const originalRemoveLastSelection = removeLastSelection;
+const originalResetSelections = resetSelections;
+
+export const createSelectionWithHistory = (isGroup, x1, x2, y1, y2) => {
+    originalCreateSelection(isGroup, x1, x2, y1, y2);
+    saveToHistory();
+};
+
+export const removeLastSelectionWithHistory = (isGroup) => {
+    originalRemoveLastSelection(isGroup);
+    saveToHistory();
+};
+
+export const clearAllSelections = () => {
+    originalResetSelections();
+    saveToHistory();
+    notify("Cleared all selections", false, 1500);
+};
+
+// SETTINGS SYSTEM
+export const settings = writable({
+    imageQuality: 80,
+    autoSave: false,
+    notificationDuration: 2000,
+    showStatistics: true,
+    confirmDestructive: true
+});
+
+export const updateSettings = (newSettings) => {
+    settings.update(s => ({...s, ...newSettings}));
+    // Save to localStorage
+    let _settings;
+    settings.subscribe(s => _settings = s)();
+    if (typeof localStorage !== 'undefined') {
+        localStorage.setItem('ankiscreener-settings', JSON.stringify(_settings));
+    }
+};
+
+export const loadSettings = () => {
+    if (typeof localStorage !== 'undefined') {
+        const saved = localStorage.getItem('ankiscreener-settings');
+        if (saved) {
+            settings.set(JSON.parse(saved));
+        }
+    }
+};
+
+export const showSettings = writable(false);
+export const toggleSettings = () => {
+    showSettings.update(v => !v);
+};
+
+// RECENT FILES
+export const recentFiles = writable([]);
+export const MAX_RECENT_FILES = 10;
+
+export const addRecentFile = (filePath) => {
+    recentFiles.update(files => {
+        const filtered = files.filter(f => f !== filePath);
+        filtered.unshift(filePath);
+        const limited = filtered.slice(0, MAX_RECENT_FILES);
+        // Save to localStorage
+        if (typeof localStorage !== 'undefined') {
+            localStorage.setItem('ankiscreener-recent', JSON.stringify(limited));
+        }
+        return limited;
+    });
+};
+
+export const loadRecentFiles = () => {
+    if (typeof localStorage !== 'undefined') {
+        const saved = localStorage.getItem('ankiscreener-recent');
+        if (saved) {
+            recentFiles.set(JSON.parse(saved));
+        }
+    }
+};
+
+// STATISTICS
+export const statistics = writable({
+    totalShots: 0,
+    totalGroups: 0,
+    totalCards: 0,
+    sessionsCount: 0
+});
+
+export const updateStatistics = () => {
+    let _shots, _groups;
+    shots.subscribe(s => _shots = s)();
+    groups.subscribe(g => _groups = g)();
+
+    statistics.update(stats => ({
+        ...stats,
+        totalShots: _shots.length,
+        totalGroups: _groups.length
+    }));
+};
+
+export const incrementCardsCreated = (count) => {
+    statistics.update(stats => ({
+        ...stats,
+        totalCards: stats.totalCards + count
+    }));
+    // Save to localStorage
+    let _stats;
+    statistics.subscribe(s => _stats = s)();
+    if (typeof localStorage !== 'undefined') {
+        localStorage.setItem('ankiscreener-stats', JSON.stringify(_stats));
+    }
+};
+
+export const loadStatistics = () => {
+    if (typeof localStorage !== 'undefined') {
+        const saved = localStorage.getItem('ankiscreener-stats');
+        if (saved) {
+            statistics.set(JSON.parse(saved));
+        }
+    }
+};
+
+// HELP OVERLAY
+export const showHelp = writable(false);
+export const toggleHelp = () => {
+    showHelp.update(v => !v);
+};
+
+// Initialize on load
+if (typeof window !== 'undefined') {
+    loadSettings();
+    loadRecentFiles();
+    loadStatistics();
+}
