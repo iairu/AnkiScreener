@@ -13,6 +13,8 @@
 	import ZoomControls from './menu/ZoomControls.svelte';
 	import Help from './menu/Help.svelte';
 	import Settings from './menu/Settings.svelte';
+	import BatchOps from './menu/BatchOps.svelte';
+	import ExportPreview from './menu/ExportPreview.svelte';
 
 	import Selections from './canvas/Selections.svelte';
 	import Screenshot from './canvas/Screenshot.svelte';
@@ -68,6 +70,8 @@
 	<Notify />
 	<Help />
 	<Settings />
+	<BatchOps />
+	<ExportPreview />
 {/if}
 
 {#if $isCapturing}

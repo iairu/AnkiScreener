@@ -1,4 +1,5 @@
 import { readable, writable } from "svelte/store";
+import { SafeStorage, Validators, ErrorLogger, ErrorCodes } from './utils.js';
 
 const DEV = true;
 
@@ -252,21 +253,26 @@ export const settings = writable({
 });
 
 export const updateSettings = (newSettings) => {
-    settings.update(s => ({...s, ...newSettings}));
-    // Save to localStorage
-    let _settings;
-    settings.subscribe(s => _settings = s)();
-    if (typeof localStorage !== 'undefined') {
-        localStorage.setItem('ankiscreener-settings', JSON.stringify(_settings));
+    try {
+        settings.update(s => ({...s, ...newSettings}));
+        let _settings;
+        settings.subscribe(s => _settings = s)();
+        SafeStorage.set('ankiscreener-settings', _settings);
+    } catch (error) {
+        ErrorLogger.log(error, 'updateSettings');
+        notifyError('Failed to save settings');
     }
 };
 
 export const loadSettings = () => {
-    if (typeof localStorage !== 'undefined') {
-        const saved = localStorage.getItem('ankiscreener-settings');
+    try {
+        const saved = SafeStorage.get('ankiscreener-settings');
         if (saved) {
-            settings.set(JSON.parse(saved));
+            settings.set(saved);
         }
+    } catch (error) {
+        ErrorLogger.log(error, 'loadSettings');
+        console.warn('Failed to load settings, using defaults');
     }
 };
 
@@ -542,6 +548,12 @@ export const openExportPreview = (data) => {
 export const closeExportPreview = () => {
     showExportPreview.set(false);
     exportPreviewData.set(null);
+};
+
+// BATCH OPERATIONS
+export const showBatchOps = writable(false);
+export const toggleBatchOps = () => {
+    showBatchOps.update(v => !v);
 };
 
 // NOTIFICATION TYPES

@@ -1,6 +1,6 @@
 <script>
     import { createSelection, updateLastSelection, removeLastSelection, shots, groups, isQAmode, undo, redo, toggleHelp, updateStatistics, saveWorkspace, autoSaveEnabled } from "../store";
-    import { exportSelections } from "../controller";
+    import { previewExport } from "../controller";
     import { onDestroy } from 'svelte';
 
     let isSelecting = false;
@@ -71,7 +71,7 @@
         }
 
         switch(e.key) {
-            case "Enter": exportSelections(); break;
+            case "Enter": previewExport(); break;
             case "x": removeLastSelection(false); updateStatistics(); break;
             case "X": removeLastSelection(false); updateStatistics(); break;
             case "c": removeLastSelection(true); updateStatistics(); break;

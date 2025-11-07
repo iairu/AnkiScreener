@@ -2,7 +2,8 @@ const { remote } = require("electron");
 const Screenshot = require("screenshot-desktop");
 const Clipper = require("image-clipper");
 import { guaranteeNewLine, readTextFile, writeImgBase64File, writeTextFile } from "./fsman";
-import { assignSelections, screenshotDone, screenshotStart, startCapturing, stopCapturing, getCsvPath, setCsvPath, getTags, notify, getScreenshotElm, getQAmode, getQAaffixes, clearAllSelections, addRecentFile, incrementCardsCreated, settings } from "./store";
+import { assignSelections, screenshotDone, screenshotStart, startCapturing, stopCapturing, getCsvPath, setCsvPath, getTags, notify, getScreenshotElm, getQAmode, getQAaffixes, clearAllSelections, addRecentFile, incrementCardsCreated, settings, notifyError, notifySuccess, notifyWarning, openExportPreview } from "./store";
+import { ErrorLogger, ErrorCodes, Validators, retryAsync } from "./utils";
 
 
 
@@ -63,12 +64,21 @@ export function unregisterGlobalKeybinds() {
 // SCREENSHOT (captureScreenshot, cropScreenshot)
 
 export async function captureScreenshot() {
-    // base64 image/jpeg
-    screenshotStart();
-    return await Screenshot().then(imgBuffer => {
+    try {
+        screenshotStart();
+        // Retry screenshot with backoff
+        const imgBuffer = await retryAsync(async () => {
+            return await Screenshot();
+        }, 3, 500);
+
         screenshotDone();
         return imgBuffer.toString("base64");
-    });
+    } catch (error) {
+        screenshotDone();
+        ErrorLogger.log(error, 'captureScreenshot');
+        notifyError('Failed to capture screenshot. Please try again.');
+        throw new Error('Screenshot capture failed');
+    }
 }
 
 function cropSaveScreenshot(imgElm, shot, filePathBase, fileNameBase, pathDelimiter, imageQuality) {
@@ -213,73 +223,137 @@ function createCSVQA(questions,answers,affixes,screenshotElm,csvPathNoName,csvNa
     return csv;
 }
 
+// Preview export before actually exporting
+export function previewExport() {
+    try {
+        const QA = getQAmode();
+        const { groups, shots } = assignSelections(QA);
+
+        // Validate selections
+        if (!shots.length) {
+            notifyWarning("You don't have any selections.\nDrag left mouse button to make some.");
+            return;
+        }
+
+        if (!groups.length) {
+            notifyWarning("You don't have any groups.\nDrag right mouse button around selections to make some.");
+            return;
+        }
+
+        // Validate CSV path
+        const csvPath = getCsvPath();
+        if (!Validators.isValidPath(csvPath)) {
+            notifyWarning("No save path provided.");
+            return;
+        }
+
+        // Open preview modal
+        openExportPreview({ groups, shots, csvPath });
+    } catch (error) {
+        ErrorLogger.log(error, 'previewExport');
+        notifyError('Failed to generate export preview');
+    }
+}
+
 export async function exportSelections() {
-    const columnDelimiter = ";"; // settings
-    const rowDelimiter = "\r\n"; // settings
-    const pathDelimiter = "/"; // settings
+    try {
+        const columnDelimiter = ";";
+        const rowDelimiter = "\r\n";
+        const pathDelimiter = "/";
 
-    // Get image quality from settings
-    let imageQuality = 80;
-    settings.subscribe(s => imageQuality = s.imageQuality)();
+        // Get image quality from settings with validation
+        let imageQuality = 80;
+        settings.subscribe(s => imageQuality = s.imageQuality)();
+        if (!Validators.isValidImageQuality(imageQuality)) {
+            notifyWarning('Invalid image quality, using default (80)');
+            imageQuality = 80;
+        }
 
-    const QA = getQAmode();
-    const { groups, shots } = assignSelections(QA);
+        const QA = getQAmode();
+        const { groups, shots } = assignSelections(QA);
 
-    // guarantee the user made groups and selections
-    if (!shots.length) {
-        notify("You don't have any selections.\nDrag left mouse button to make some.");
-        return;
-    } else if (!groups.length) {
-        notify("You don't have any groups.\nDrag right mouse button around selections to make some.");
-        return;
+        // Validate inputs
+        if (!shots.length) {
+            notifyWarning("You don't have any selections.");
+            return;
+        }
+
+        if (!groups.length) {
+            notifyWarning("You don't have any groups.");
+            return;
+        }
+
+        const csvPath = getCsvPath();
+        if (!Validators.isValidPath(csvPath)) {
+            notifyWarning("No save path provided.");
+            return;
+        }
+
+        // get different parts of the save path for later processing
+        let csvNameNoExt = shortPathFileName(csvPath);
+        let csvPathNoName = pathArray(csvPath);
+        csvPathNoName.pop();
+        csvPathNoName = csvPathNoName.join(pathDelimiter);
+
+        // obtain and prepare existing/empty CSV data from saved file
+        let existingCSV;
+        try {
+            existingCSV = guaranteeNewLine(readTextFile(csvPath), rowDelimiter.split(""));
+        } catch (error) {
+            ErrorLogger.log(error, 'readCSV');
+            notifyWarning('Could not read existing CSV, creating new file');
+            existingCSV = "";
+        }
+
+        // get the screenshot element for further processing
+        let screenshotElm = getScreenshotElm();
+        if (!screenshotElm || screenshotElm === undefined) {
+            notifyError("Screenshot element not found. Please try again.");
+            ErrorLogger.log(new Error('Screenshot element undefined'), 'exportSelections');
+            return;
+        }
+
+        // generate different CSV depending on whether QA (questions&answers) mode is active
+        let appendCSV;
+        try {
+            appendCSV = QA ?
+                createCSVQA(shots, groups, getQAaffixes(), screenshotElm, csvPathNoName, csvNameNoExt, pathDelimiter, columnDelimiter, rowDelimiter, imageQuality) :
+                createCSV(groups, screenshotElm, csvPathNoName, csvNameNoExt, pathDelimiter, columnDelimiter, rowDelimiter, imageQuality);
+        } catch (error) {
+            ErrorLogger.log(error, 'createCSV');
+            notifyError('Failed to create CSV data. Please check your selections.');
+            return;
+        }
+
+        // add tags to each row except last empty line
+        let tags = getTags();
+        if (tags !== "") {
+            tags = Validators.sanitizeString(tags, 500);
+            let a = appendCSV.split(rowDelimiter).map(row => row + columnDelimiter + "\"" + tags + "\"");
+            a.pop();
+            a.push("");
+            appendCSV = a.join(rowDelimiter);
+        }
+
+        // Count cards created
+        const cardsCreated = QA ? shots.length : groups.reduce((total, group) => total + group.children.length, 0);
+
+        // Write to file
+        try {
+            writeTextFile(csvPath, existingCSV + appendCSV);
+            notifySuccess((existingCSV.length ? "Appended to" : "Created") + " the CSV table\n" + cardsCreated + " cards created!");
+
+            // Track statistics
+            addRecentFile(csvPath);
+            incrementCardsCreated(cardsCreated);
+
+            stopCapturing();
+        } catch (error) {
+            ErrorLogger.log(error, 'writeCSV');
+            notifyError('Failed to write CSV file. Check permissions and disk space.');
+        }
+    } catch (error) {
+        ErrorLogger.log(error, 'exportSelections');
+        notifyError('Export failed. Please try again or check error logs.');
     }
-
-    // guarantee that the user chose a save path
-    let csvPath = getCsvPath();
-    if (csvPath === "") {
-        notify("No save path provided.");
-        return;
-    }
-
-    // get different parts of the save path for later processing
-    let csvNameNoExt = shortPathFileName(csvPath);
-    let csvPathNoName = pathArray(csvPath);
-    csvPathNoName.pop();
-    csvPathNoName = csvPathNoName.join(pathDelimiter);
-
-    // obtain and prepare existing/empty CSV data from saved file
-    let existingCSV = guaranteeNewLine(readTextFile(csvPath),rowDelimiter.split(""));
-
-    // get the screenshot element for further processing
-    let screenshotElm = getScreenshotElm();
-    if (screenshotElm === undefined) {
-        notify("Screenshot got stuck in the pipe. Maybe try again?");
-        return;
-    }
-
-    // generate different CSV depending on whether QA (questions&answers) mode is active
-    let appendCSV = QA ?
-    createCSVQA(shots, groups, getQAaffixes(), screenshotElm, csvPathNoName, csvNameNoExt, pathDelimiter, columnDelimiter, rowDelimiter, imageQuality) :
-    createCSV(groups, screenshotElm, csvPathNoName, csvNameNoExt, pathDelimiter, columnDelimiter, rowDelimiter, imageQuality);
-
-    // add tags to each row except last empty line
-    let tags = getTags();
-    if (tags !== "") {
-        let a = appendCSV.split(rowDelimiter).map(row => row + columnDelimiter + "\"" + tags + "\"")
-        a.pop();
-        a.push("");
-        appendCSV = a.join(rowDelimiter);
-    }
-
-    // Count cards created
-    const cardsCreated = QA ? shots.length : groups.reduce((total, group) => total + group.children.length, 0);
-
-    notify((existingCSV.length ? "Appended to" : "Created") + " the CSV table\n" + cardsCreated + " cards created!");
-    writeTextFile(csvPath,existingCSV + appendCSV);
-
-    // Track statistics
-    addRecentFile(csvPath);
-    incrementCardsCreated(cardsCreated);
-
-    stopCapturing();
 }
